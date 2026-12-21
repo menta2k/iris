@@ -33,20 +33,17 @@ const (
 // Streams wraps a Redis client and exposes producer/consumer helpers for
 // consumer-group based stream processing with explicit acknowledgement.
 type Streams struct {
-	Client   *redis.Client
+	Client   redis.UniversalClient
 	consumer string
 }
 
 // NewStreams connects to Redis and returns a Streams helper.
 func NewStreams(ctx context.Context, c conf.Redis) (*Streams, func(), error) {
-	client := redis.NewClient(&redis.Options{
-		Addr:         c.Addr,
-		Password:     c.Password,
-		DB:           c.DB,
-		DialTimeout:  orDefault(c.DialTimeout, 5*time.Second),
-		ReadTimeout:  orDefault(c.ReadTimeout, 3*time.Second),
-		WriteTimeout: orDefault(c.WriteTimeout, 3*time.Second),
-	})
+	opts, err := universalOptions(c)
+	if err != nil {
+		return nil, nil, err
+	}
+	client := redis.NewUniversalClient(opts)
 
 	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -62,6 +59,37 @@ func NewStreams(ctx context.Context, c conf.Redis) (*Streams, func(), error) {
 	s := &Streams{Client: client, consumer: consumer}
 	cleanup := func() { _ = client.Close() }
 	return s, cleanup, nil
+}
+
+// universalOptions maps conf.Redis onto go-redis options. Without Cluster it
+// yields a plain single-node client (unchanged behavior); with Cluster it
+// yields a cluster client seeded from every comma-separated address, which
+// follows MOVED/ASK redirects to whichever node owns a key's slot.
+func universalOptions(c conf.Redis) (*redis.UniversalOptions, error) {
+	var addrs []string
+	for _, a := range strings.Split(c.Addr, ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			addrs = append(addrs, a)
+		}
+	}
+	if len(addrs) == 0 {
+		return nil, fmt.Errorf("redis: addr is required")
+	}
+	if !c.Cluster && len(addrs) > 1 {
+		return nil, fmt.Errorf("redis: several addresses given (%q) but cluster is not enabled", c.Addr)
+	}
+	if c.Cluster && c.DB != 0 {
+		return nil, fmt.Errorf("redis: cluster mode supports only db 0 (got %d)", c.DB)
+	}
+	return &redis.UniversalOptions{
+		Addrs:         addrs,
+		IsClusterMode: c.Cluster,
+		Password:      c.Password,
+		DB:            c.DB,
+		DialTimeout:   orDefault(c.DialTimeout, 5*time.Second),
+		ReadTimeout:   orDefault(c.ReadTimeout, 3*time.Second),
+		WriteTimeout:  orDefault(c.WriteTimeout, 3*time.Second),
+	}, nil
 }
 
 func orDefault(d, fallback time.Duration) time.Duration {

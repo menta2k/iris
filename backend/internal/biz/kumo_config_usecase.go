@@ -20,9 +20,12 @@ type KumoConfigSettings struct {
 	RspamdURL         string
 	LogStreamRedisURL string
 	LogStreamName     string
-	EsmtpListen       string
-	HTTPListen        string
-	EgressEHLODefault string
+	// LogStreamRedisCluster opens the policy's Redis connections in cluster
+	// mode (follow MOVED/ASK). Mirrors data.redis.cluster.
+	LogStreamRedisCluster bool
+	EsmtpListen           string
+	HTTPListen            string
+	EgressEHLODefault     string
 
 	// Delivery rates (outbound retry schedule).
 	EgressRetryInterval    string
@@ -149,6 +152,7 @@ func (uc *KumoConfigUsecase) render(ctx context.Context) (RenderedConfig, error)
 	snap.RspamdURL = settings.RspamdURL
 	snap.LogStreamRedisURL = settings.LogStreamRedisURL
 	snap.LogStreamName = settings.LogStreamName
+	snap.LogStreamRedisCluster = settings.LogStreamRedisCluster
 	snap.EsmtpListen = settings.EsmtpListen
 	snap.HTTPListen = settings.HTTPListen
 	snap.EgressEHLODefault = settings.EgressEHLODefault

@@ -33,9 +33,11 @@ data:
     conn_max_lifetime: 1h
     migrate_on_start: true        # apply embedded SQL migrations at startup
   redis:
-    addr: "localhost:6379"
+    addr: "localhost:6379"        # cluster: one or more comma-separated seeds
     password: ""
-    db: 0
+    db: 0                         # must be 0 in cluster mode
+    cluster: false                # true for a Redis/Valkey Cluster (follows MOVED/ASK;
+                                  # also renders cluster = true in the KumoMTA policy)
     consumer_name: "iris-1"       # Redis Streams consumer identity
 
 auth:
@@ -87,6 +89,7 @@ containers):
 | `IRIS_DATABASE_DSN` | `data.database.dsn` |
 | `IRIS_REDIS_ADDR` | `data.redis.addr` |
 | `IRIS_REDIS_PASSWORD` | `data.redis.password` |
+| `IRIS_REDIS_CLUSTER` | `data.redis.cluster` (`true`/`false`) |
 | `IRIS_HTTP_ADDR` | `server.http.addr` |
 | `IRIS_GRPC_ADDR` | `server.grpc.addr` |
 | `IRIS_SESSION_SECRET` | `auth.session_token_secret` |

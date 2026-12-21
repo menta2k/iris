@@ -31,11 +31,11 @@ func SuppressionKey(typ, value string) string {
 // keyed per address with a TTL so the list self-ages. All methods are no-ops on
 // a nil cache so deployments/tests without Redis fall back to DB-only behavior.
 type SuppressionCache struct {
-	rdb *redis.Client
+	rdb redis.UniversalClient
 }
 
 // NewSuppressionCache wraps a Redis client (nil-safe). Pass streams.Client.
-func NewSuppressionCache(rdb *redis.Client) *SuppressionCache {
+func NewSuppressionCache(rdb redis.UniversalClient) *SuppressionCache {
 	return &SuppressionCache{rdb: rdb}
 }
 
