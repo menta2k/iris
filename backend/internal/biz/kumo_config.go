@@ -1233,8 +1233,12 @@ func writeInit(b *strings.Builder, snap ConfigSnapshot) {
 	// defined") without them. Use the standard KumoMTA layout. configure_local_logs
 	// records every log record (including Rejections, which are excluded from the
 	// Redis hook below) to disk for operator inspection.
-	b.WriteString("  kumo.define_spool { name = 'data', path = '/var/spool/kumomta/data' }\n")
-	b.WriteString("  kumo.define_spool { name = 'meta', path = '/var/spool/kumomta/meta' }\n")
+	// kind is explicit: kumod >= 2026.12 no longer defaults it to LocalDisk and
+	// aborts startup ("spool 'data' must specify `kind = 'LocalDisk'`") rather
+	// than risk misreading an existing spool. Existing installs are LocalDisk;
+	// switching to RocksDB requires draining and migrating the spool first.
+	b.WriteString("  kumo.define_spool { name = 'data', kind = 'LocalDisk', path = '/var/spool/kumomta/data' }\n")
+	b.WriteString("  kumo.define_spool { name = 'meta', kind = 'LocalDisk', path = '/var/spool/kumomta/meta' }\n")
 	// max_segment_duration forces time-based rotation. Without it KumoMTA only
 	// rotates the (gzip-compressed) segment when it reaches max_file_size, so on a
 	// low-volume relay the current segment stays open and buffered for hours and
