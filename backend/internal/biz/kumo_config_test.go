@@ -354,9 +354,11 @@ func TestRenderDefinesSpoolsAndLocalLogs(t *testing.T) {
 	if err != nil || !r.Valid {
 		t.Fatalf("render: err=%v valid=%v issues=%v", err, r.Valid, r.LintIssues)
 	}
+	// kind must be explicit: kumod >= 2026.12 no longer defaults it and refuses
+	// to start ("spool 'data' must specify `kind = 'LocalDisk'`").
 	for _, want := range []string{
-		`kumo.define_spool { name = 'data', path = '/var/spool/kumomta/data' }`,
-		`kumo.define_spool { name = 'meta', path = '/var/spool/kumomta/meta' }`,
+		`kumo.define_spool { name = 'data', kind = 'LocalDisk', path = '/var/spool/kumomta/data' }`,
+		`kumo.define_spool { name = 'meta', kind = 'LocalDisk', path = '/var/spool/kumomta/meta' }`,
 		`kumo.configure_local_logs { log_dir = '/var/log/kumomta', max_segment_duration = '1 minute' }`,
 	} {
 		if !strings.Contains(r.Content, want) {
