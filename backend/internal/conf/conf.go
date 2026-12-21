@@ -81,8 +81,15 @@ type Database struct {
 
 // Redis holds the Redis Streams connection settings.
 type Redis struct {
-	Addr         string        `yaml:"addr"`
-	Password     string        `yaml:"password"`
+	// Addr is host:port. With Cluster it may list several comma-separated seed
+	// nodes (host1:7000,host2:7000); the client discovers the rest.
+	Addr     string `yaml:"addr"`
+	Password string `yaml:"password"`
+	// Cluster makes Iris (and the generated KumoMTA policy) use a cluster-aware
+	// client that follows MOVED/ASK redirects. Required when Addr points at a
+	// Redis/Valkey Cluster node: a plain client only reaches the keys whose
+	// slots that one node owns.
+	Cluster      bool          `yaml:"cluster"`
 	DB           int           `yaml:"db"`
 	DialTimeout  time.Duration `yaml:"dial_timeout"`
 	ReadTimeout  time.Duration `yaml:"read_timeout"`
@@ -208,6 +215,11 @@ func (c *Config) applyEnv() {
 	}
 	if v := os.Getenv("IRIS_REDIS_PASSWORD"); v != "" {
 		c.Data.Redis.Password = v
+	}
+	if v := os.Getenv("IRIS_REDIS_CLUSTER"); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			c.Data.Redis.Cluster = b
+		}
 	}
 	if v := os.Getenv("IRIS_HTTP_ADDR"); v != "" {
 		c.Server.HTTP.Addr = v

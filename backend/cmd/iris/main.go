@@ -174,17 +174,21 @@ func buildApp(ctx context.Context, cfg *conf.Config, log *slog.Logger) (*kratos.
 	// streams KumoMTA's structured logs into Redis for the log consumer below.
 	logStreamRedisURL := cfg.KumoMTA.LogStreamRedisURL
 	if logStreamRedisURL == "" && cfg.Data.Redis.Addr != "" {
-		logStreamRedisURL = "redis://" + cfg.Data.Redis.Addr
+		// With a cluster, Addr may list several seeds; kumod needs only one to
+		// discover the topology (cluster = true in the policy).
+		seed, _, _ := strings.Cut(cfg.Data.Redis.Addr, ",")
+		logStreamRedisURL = "redis://" + strings.TrimSpace(seed)
 	}
 	// VERP signing key, derived from the session secret (shared by the policy
 	// generator and the DSN worker).
 	verpKey := biz.DeriveVerpKey(cfg.Auth.SessionToken)
 	// Config/env defaults; UI-managed global settings (below) override these.
 	settingsDefaults := biz.KumoConfigSettings{
-		RspamdMode:        cfg.Rspamd.Mode,
-		RspamdURL:         cfg.Rspamd.BaseURL,
-		LogStreamRedisURL: logStreamRedisURL,
-		LogStreamName:     data.StreamMailEvents,
+		RspamdMode:            cfg.Rspamd.Mode,
+		RspamdURL:             cfg.Rspamd.BaseURL,
+		LogStreamRedisURL:     logStreamRedisURL,
+		LogStreamName:         data.StreamMailEvents,
+		LogStreamRedisCluster: cfg.Data.Redis.Cluster,
 		// KumoMTA ships the IANA bounce-classifier rules on standard installs.
 		// Set IRIS_BOUNCE_CLASSIFIER_FILE="" to disable on installs without it.
 		BounceClassifierFile: envOr("IRIS_BOUNCE_CLASSIFIER_FILE", "/opt/kumomta/share/bounce_classifier/iana.toml"),

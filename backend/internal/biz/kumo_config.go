@@ -93,6 +93,10 @@ type ConfigSnapshot struct {
 	// mail_records hypertable. LogStreamName is the stream name.
 	LogStreamRedisURL string
 	LogStreamName     string
+	// LogStreamRedisCluster renders every redis.open with cluster = true so
+	// kumod follows MOVED/ASK redirects on a Redis/Valkey Cluster. Without it a
+	// write whose key lives on another node fails ("Moved: <slot> host:port").
+	LogStreamRedisCluster bool
 
 	// EsmtpListen / HTTPListen are the default listener bind specs emitted in
 	// the policy init so the rendered config is self-contained.
@@ -536,7 +540,7 @@ func writeSuppression(b *strings.Builder, snap ConfigSnapshot) {
   local ok, res = pcall(function()
     local domain = recipient:match('@(.+)$') or ''
     local redis = require 'redis'
-    local conn = redis.open { node = LOGSTREAM_REDIS_URL, pool_size = 10 }
+    local conn = redis.open { node = LOGSTREAM_REDIS_URL, cluster = LOGSTREAM_REDIS_CLUSTER, pool_size = 10 }
     local n = conn:query('EXISTS', 'supp:e:' .. recipient, 'supp:d:' .. domain)
     return (tonumber(n) or 0) > 0
   end)
@@ -717,7 +721,7 @@ local function iris_log_suppressed(msg, recipient)
       headers = { From = msg:get_first_named_header_value('From') or '' },
     }
     local redis = require 'redis'
-    local conn = redis.open { node = LOGSTREAM_REDIS_URL, pool_size = 5 }
+    local conn = redis.open { node = LOGSTREAM_REDIS_URL, cluster = LOGSTREAM_REDIS_CLUSTER, pool_size = 5 }
     conn:query('XADD', LOGSTREAM_NAME, 'MAXLEN', '~', LOGSTREAM_MAXLEN, '*',
                'type', 'Suppressed', 'data', payload)
   end)
@@ -1194,6 +1198,7 @@ func writeLogStreamConsts(b *strings.Builder, snap ConfigSnapshot) {
 	}
 	b.WriteString("-- ===== log stream (redis) =====\n")
 	fmt.Fprintf(b, "local LOGSTREAM_REDIS_URL = %s\n", MustLuaString(snap.LogStreamRedisURL))
+	fmt.Fprintf(b, "local LOGSTREAM_REDIS_CLUSTER = %t\n", snap.LogStreamRedisCluster)
 	fmt.Fprintf(b, "local LOGSTREAM_NAME      = %s\n", MustLuaString(name))
 	b.WriteString("local LOGSTREAM_TRACKER   = \"iris_logger\"\n")
 	b.WriteString("local LOGSTREAM_MAXLEN    = \"100000\"\n\n")
@@ -1722,7 +1727,7 @@ func writeDsnCatcher(b *strings.Builder, snap ConfigSnapshot) {
 	}
 	b.WriteString(`kumo.on('make.dsn_xadd', function(_domain, _tenant, _campaign)
   local redis = require 'redis'
-  local conn = redis.open { node = LOGSTREAM_REDIS_URL, pool_size = 5 }
+  local conn = redis.open { node = LOGSTREAM_REDIS_URL, cluster = LOGSTREAM_REDIS_CLUSTER, pool_size = 5 }
   local connection = {}
   function connection:send(message)
     local rcpt = message:recipient()
@@ -1753,7 +1758,7 @@ func writeDMARCCatcher(b *strings.Builder, snap ConfigSnapshot) {
 	}
 	b.WriteString(`kumo.on('make.dmarc_xadd', function(_domain, _tenant, _campaign)
   local redis = require 'redis'
-  local conn = redis.open { node = LOGSTREAM_REDIS_URL, pool_size = 3 }
+  local conn = redis.open { node = LOGSTREAM_REDIS_URL, cluster = LOGSTREAM_REDIS_CLUSTER, pool_size = 3 }
   local connection = {}
   function connection:send(message)
     local payload = message:get_data()
@@ -1821,7 +1826,7 @@ end)
 
 kumo.on('make.redis_tracker', function(_domain, _tenant, _campaign)
   local redis = require 'redis'
-  local conn = redis.open { node = LOGSTREAM_REDIS_URL, pool_size = 10 }
+  local conn = redis.open { node = LOGSTREAM_REDIS_URL, cluster = LOGSTREAM_REDIS_CLUSTER, pool_size = 10 }
   local connection = {}
   function connection:send(message)
     local lr = message:get_meta 'log_record'
@@ -1936,7 +1941,7 @@ func writeRspamd(b *strings.Builder, snap ConfigSnapshot) {
   end
   local okx, errx = pcall(function()
     local redis = require 'redis'
-    local conn = redis.open { node = LOGSTREAM_REDIS_URL, pool_size = 5 }
+    local conn = redis.open { node = LOGSTREAM_REDIS_URL, cluster = LOGSTREAM_REDIS_CLUSTER, pool_size = 5 }
     conn:query('XADD', RSPAMD_RESULTS_STREAM, 'MAXLEN', '~', '50000', '*',
                'message_id', tostring(msg:id()),
                'action', tostring(action),
